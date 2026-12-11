@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+brain_tumor_dataset/
+SauTienXuLy/
+*.jpg
+*.JPG
+*.jpeg
+*.png
+!docs/*.png
