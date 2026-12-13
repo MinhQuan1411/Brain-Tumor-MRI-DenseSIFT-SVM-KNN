@@ -6,12 +6,12 @@
 
 ## 👥 Sinh viên thực hiện
 
-| STT | Họ và tên |
-|:-:|---|
-| 1 | Lại Đỗ Minh Quân |
-| 2 | Nguyễn Vũ Thanh |
-| 3 | Hồ Ấn Triệu |
-| 4 | Nguyễn Thị Thủy Tiên |
+| STT | Họ và tên | GitHub |
+|:-:|---|---|
+| 1 | Lại Đỗ Minh Quân | [@MinhQuan1411](https://github.com/MinhQuan1411) |
+| 2 | Nguyễn Vũ Thanh | [@JustStarbon112](https://github.com/JustStarbon112) |
+| 3 | Hồ Ấn Triệu | [@HoAnTrieu](https://github.com/HoAnTrieu) |
+| 4 | Nguyễn Thị Thủy Tiên | [@ohgum998-max](https://github.com/ohgum998-max) |
 
 ## 1. Dữ liệu
 - **Brain MRI Images for Brain Tumor Detection** (Kaggle, Navoneel Chakrabarty): 253 ảnh, gồm 155 ảnh có khối u (`yes`) và 98–99 ảnh không có khối u (`no`). Ảnh có kích thước và định dạng không đồng nhất.
@@ -19,19 +19,42 @@
 
 ## 2. Pipeline
 
+```mermaid
+flowchart TB
+    subgraph PRE["🩻 Tiền xử lý ảnh MRI"]
+        direction LR
+        A["Ảnh MRI gốc"] --> B["Ảnh xám"] --> C["Gaussian Blur 3×3"] --> D["Resize giữ tỷ lệ + viền đen<br/>8 · 16 · 32 · 64 · 128 · 256 px"] --> E["CLAHE<br/>clip 2.0 · lưới 8×8"]
+    end
+    subgraph SA["Bước A – TIenXuLyAnh.py"]
+        A1["Điểm ảnh /255 → SVM RBF<br/>chia 80/20"] --> A2["Chọn kích thước tốt nhất<br/>📄 Resize_Results.csv"]
+    end
+    subgraph SB["Bước B – dense_sift.py"]
+        B1["Lưới keypoint STEP 8 px · SIZE 14/16<br/>SIFT 128 chiều mỗi điểm"] --> B2["K-Means K = 50/100/150/200<br/>'từ thị giác'"] --> B3["Histogram BoW chuẩn hoá<br/>K chiều"] --> B4["SVM RBF · StratifiedKFold 5<br/>📄 KetquaKiemtra-DenseSIFT.csv"]
+    end
+    subgraph SC["Bước C – app.py (Streamlit)"]
+        C1["Chọn cấu hình<br/>chỉnh SVM C / KNN k"] --> C2["Train 80/20 stratify"] --> C3["Accuracy · Precision · Recall · F1<br/>📄 Train_Model_Results.csv · kỷ lục tốt nhất"]
+    end
+    E --> A1
+    E --> B1
+    B3 --> C1
+
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F7FA,stroke:#00ACC1,stroke-width:2px,color:#006064
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class A input
+    class B,C,D,E,A1,B1,B2,B3,C1,C2 proc
+    class A2,B4 store
+    class C3 out
+    style PRE fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style SA fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style SB fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style SC fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
 ```
- Ảnh MRI gốc ──► Xám ──► Gaussian Blur 3×3 ──► Resize giữ tỷ lệ + viền đen (padding) ──► CLAHE (clip 2.0, lưới 8×8)
-                                                       (8, 16, 32, 64, 128, 256 px)               │
-                                                                                                  ▼
- [Bước A] TIenXuLyAnh.py: điểm ảnh /255 → SVM RBF, chia 80/20 → chọn kích thước tốt nhất → Resize_Results.csv
-                                                                                                  │
- [Bước B] dense_sift.py:  lưới keypoint (STEP 8 px, SIZE 14/16) → SIFT 128 chiều tại mỗi điểm
-           → K-Means (K = 50/100/150/200) gom thành "từ thị giác" → histogram BoW chuẩn hoá (K chiều)
-           → SVM RBF, StratifiedKFold 5 → KetquaKiemtra-DenseSIFT.csv + DenseSIFT_resize…_k….csv
-                                                                                                  │
- [Bước C] app.py (Streamlit): chọn cấu hình → chỉnh SVM C / KNN k → train 80/20 stratify → Accuracy, Precision,
-           Recall, F1 (weighted) → lưu Train_Model_Results.csv, hiển thị "kỷ lục" tốt nhất
-```
+
+<sub>🟦 Đầu vào / cảm biến · 🟩 Vi điều khiển / bộ điều khiển · 🟨 Truyền thông · 🟪 Xử lý / AI · 🩵 Lưu trữ / Cloud · 🟥 Đầu ra / cơ cấu chấp hành</sub>
 
 ### Các script
 | File | Vai trò |
