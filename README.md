@@ -4,6 +4,15 @@
 
 ---
 
+## 👥 Sinh viên thực hiện
+
+| STT | Họ và tên |
+|:-:|---|
+| 1 | Lại Đỗ Minh Quân |
+| 2 | Nguyễn Vũ Thanh |
+| 3 | Hồ Ấn Triệu |
+| 4 | Nguyễn Thị Thủy Tiên |
+
 ## 1. Dữ liệu
 - **Brain MRI Images for Brain Tumor Detection** (Kaggle, Navoneel Chakrabarty): 253 ảnh, gồm 155 ảnh có khối u (`yes`) và 98–99 ảnh không có khối u (`no`). Ảnh có kích thước và định dạng không đồng nhất.
 - **Ảnh MRI không được đưa vào repo.** Tải bộ dữ liệu từ Kaggle rồi giải nén thành `brain_tumor_dataset/brain_tumor_dataset/{yes,no}/`.
@@ -96,6 +105,23 @@ Thư mục `results/features/` chứa sẵn các file đặc trưng BoW, nên c�
 - Đưa `STEP`, `SIZE`, `K` vào tên file đặc trưng. Nhận tham số bằng `argparse`. Dùng đường dẫn tương đối (`pathlib`). Lưu mô hình bằng `joblib` và thêm chức năng **dự đoán ảnh tải lên** trong Streamlit.
 - Cải tiến đặc trưng: **cắt vùng não** (threshold + contour lớn nhất) trước khi resize; thử **VLAD/Fisher Vector**, Spatial Pyramid, HOG, LBP; áp dụng CLAHE ở độ phân giải gốc.
 - Thử **transfer learning** (ResNet50, EfficientNet) với tăng cường dữ liệu. Trên bộ dữ liệu này các mô hình như vậy thường đạt trên 90 % accuracy. Có thể kết hợp Grad-CAM để giải thích vùng ảnh mô hình dựa vào.
+
+## 🔐 Lỗ hổng còn tồn tại & hướng khắc phục (dành cho người tải về sử dụng)
+
+> Đánh giá tĩnh mã nguồn ngày 13/12/2026. Dự án phục vụ **học tập**, chưa được kiểm thử bảo mật để dùng trong môi trường thật. Nếu tải về sử dụng, hãy đọc bảng dưới và khắc phục các mục 🔴 trước khi triển khai.
+
+| # | Lỗ hổng | Vị trí | Mức | Rủi ro | Cách khắc phục |
+|:-:|---|---|:-:|---|---|
+| 1 | Streamlit lắng nghe trên mọi địa chỉ mạng | `streamlit run …` (mặc định) | 🟠 Trung bình | Ai cùng mạng LAN mở được địa chỉ *Network URL* là dùng được giao diện, không cần đăng nhập | Chạy `streamlit run app.py --server.address 127.0.0.1`; nếu cần chia sẻ, đặt sau reverse proxy có đăng nhập |
+| 2 | Kết quả mô hình có thể bị hiểu nhầm là chẩn đoán y khoa | `app.py` (giao diện kết quả) | 🟠 Trung bình | Người dùng không chuyên dựa vào kết quả SVM/KNN để kết luận có/không có khối u | Ghi rõ trên giao diện: *chỉ phục vụ nghiên cứu, không dùng để chẩn đoán*; mọi kết luận phải do bác sĩ |
+| 3 | Dữ liệu ảnh MRI là dữ liệu sức khoẻ | thư mục dữ liệu bên ngoài repo | 🟠 Trung bình | Nếu thay bằng ảnh bệnh nhân thật, metadata DICOM/tên file có thể lộ thông tin cá nhân | Chỉ dùng bộ dữ liệu công khai; ẩn danh hoá (xoá metadata, đổi tên file) trước khi xử lý |
+| 4 | Đường dẫn tuyệt đối viết cứng (`C:\…`) | `app.py`, `TIenXuLyAnh.py`, `CLAHE.py`, `Grayscare.py` | 🟡 Thấp | Chạy trên máy khác sẽ lỗi, hoặc ghi/ghi đè file vào thư mục ngoài ý muốn nếu thư mục đó tồn tại | Đổi sang đường dẫn tương đối theo thư mục dự án (`pathlib.Path(__file__).parent`) hoặc tham số dòng lệnh |
+| 5 | Thư viện không ghim phiên bản | `requirements.txt` | 🟡 Thấp | Cài vào thời điểm khác có thể kéo bản mới không tương thích hoặc bản đã bị lỗi bảo mật | Tạo môi trường ảo (`python -m venv .venv`), cài rồi `pip freeze > requirements.lock`; kiểm tra bằng `pip-audit` |
+
+### ✅ Checklist trước khi chạy
+
+- [ ] Sửa các đường dẫn `C:\…` trong code trước khi chạy.
+- [ ] Chạy Streamlit với `--server.address 127.0.0.1`.
 
 ---
 *Đồ án Thị giác máy tính · Python, OpenCV (SIFT, CLAHE), scikit-learn (K-Means, SVM, KNN), Streamlit.*
