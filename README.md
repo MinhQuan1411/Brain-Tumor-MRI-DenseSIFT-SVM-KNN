@@ -13,9 +13,85 @@
 | 3 | Hồ Ấn Triệu | [@HoAnTrieu](https://github.com/HoAnTrieu) |
 | 4 | Nguyễn Thị Thủy Tiên | [@ohgum998-max](https://github.com/ohgum998-max) |
 
-## 1. Dữ liệu
-- **Brain MRI Images for Brain Tumor Detection** (Kaggle, Navoneel Chakrabarty): 253 ảnh, gồm 155 ảnh có khối u (`yes`) và 98–99 ảnh không có khối u (`no`). Ảnh có kích thước và định dạng không đồng nhất.
-- **Ảnh MRI không được đưa vào repo.** Tải bộ dữ liệu từ Kaggle rồi giải nén thành `brain_tumor_dataset/brain_tumor_dataset/{yes,no}/`.
+## 1. 📊 Dữ liệu & tiền xử lý
+
+### 1.1 Bộ dữ liệu
+
+| Mục | Giá trị |
+|---|---|
+| Nguồn | **Brain MRI Images for Brain Tumor Detection** (Kaggle, Navoneel Chakrabarty) |
+| Số ảnh | **254 ảnh**: `yes` (có khối u) **155** · `no` (không có khối u) **99**, theo các file `results/features/*.csv` |
+| Tỉ lệ lớp | 61 % / 39 %, **lệch lớp nhẹ** |
+| Định dạng | JPG/PNG, kích thước và tỉ lệ khung hình **không đồng nhất**, có ảnh màu lẫn ảnh xám |
+| Nhãn | Lấy theo **tên thư mục** `yes/` và `no/` |
+| Chia dữ liệu | Bước A: `train_test_split` 80/20 (≈ 51 ảnh test, **không** stratify) · Bước B: `StratifiedKFold` 5 fold · App: 80/20 có stratify |
+| Có trong repo? | **Không** đưa ảnh lên repo (tải từ Kaggle). Repo chỉ chứa đặc trưng BoW đã trích (`results/features/`, 16 file) và các CSV kết quả |
+
+### 1.2 Các bước tiền xử lý
+
+```mermaid
+flowchart LR
+    subgraph RAW["📥 Ảnh gốc"]
+        I["🩻 254 ảnh MRI<br/>JPG/PNG · nhiều kích thước<br/>yes 155 · no 99"]
+    end
+    subgraph PRE["🧹 Tiền xử lý · TIenXuLyAnh.load_data"]
+        G["⚫ Đọc ảnh xám<br/>cv2.imread(…, 0)<br/>H×W×1"] --> BL["🌫️ Gaussian Blur 3×3"] --> RS["📐 Resize giữ tỷ lệ + viền đen<br/>S×S · S ∈ {8…256}"] --> CL["🔆 CLAHE<br/>clip 2.0 · lưới 8×8"]
+    end
+    subgraph FA["Nhánh A · điểm ảnh"]
+        FL["🔢 flatten ÷ 255<br/>vector S² chiều"]
+    end
+    subgraph FB["Nhánh B · Dense SIFT + BoW"]
+        DS["🔍 Lưới keypoint bước 8 px<br/>(S/8)² điểm × 128 chiều"] --> KM["🧩 K-Means K từ thị giác"] --> HI["📊 Histogram chuẩn hoá<br/>vector K chiều · tổng = 1"]
+    end
+    Y["🎯 Nhãn yes / no<br/>(tên thư mục)"]
+    I --> G
+    CL --> FL
+    CL --> DS
+    FL --> Y
+    HI --> Y
+    classDef input fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+    classDef ctrl fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+    classDef comm fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#E65100
+    classDef proc fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+    classDef store fill:#E0F7FA,stroke:#00ACC1,stroke-width:2px,color:#006064
+    classDef out fill:#FFEBEE,stroke:#E53935,stroke-width:2px,color:#B71C1C
+    class I input
+    class G,BL,RS,CL comm
+    class FL,DS,KM,HI proc
+    class Y out
+    style RAW fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style PRE fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style FA fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+    style FB fill:#F8FAFC,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:5 3,color:#334155
+```
+
+<sub>🟦 Dữ liệu vào · 🟨 Tiền xử lý · 🟪 Trích đặc trưng / mô hình · 🩵 Lưu trữ · 🟥 Đầu ra</sub>
+
+| # | Việc làm | Code | Lý do | Kết quả |
+|:-:|---|---|---|---|
+| 1 | Đọc ảnh ở chế độ **xám** | `cv2.imread(path, 0)` | MRI là ảnh cường độ; màu không mang thông tin; giảm 3 kênh → 1 | Ma trận H×W, giá trị 0–255 |
+| 2 | **Gaussian Blur 3×3** | `cv2.GaussianBlur(img, (3,3), 0)` | Giảm nhiễu hạt của ảnh MRI trước khi thu nhỏ và tăng tương phản | Ảnh mượt hơn, giữ biên |
+| 3 | **Resize giữ tỷ lệ + viền đen** | `resize_with_padding()`: hệ số `min(S/w, S/h)`, `INTER_AREA`, đặt giữa khung đen S×S | Mọi ảnh có cùng kích thước nhưng **không méo** hộp sọ / khối u | S×S với S ∈ (8, 16, 32, 64, 128, 256) |
+| 4 | **CLAHE** | `createCLAHE(clipLimit=2.0, tileGridSize=(8,8))` | Tăng tương phản cục bộ, làm rõ biên khối u mà không khuếch đại nhiễu như cân bằng histogram toàn cục | Lưu vào `SauTienXuLy/<S>x<S>/<nhãn>/` |
+| 5A | **Làm phẳng + chuẩn hoá** (nhánh A) | `img.flatten() / 255.0` | SVM cần vector số cố định, thang 0–1 | Vector **S²** chiều (16×16 → 256 chiều) |
+| 5B | **Dense SIFT** (nhánh B) | Lưới `cv2.KeyPoint` bước `STEP = 8`, kích thước `SIZE = 14/16`; `sift.compute` | Ảnh MRI ít góc nổi bật, SIFT dò điểm thường bắt được rất ít keypoint → lấy đều trên lưới | **(S/8)²** descriptor × 128 chiều mỗi ảnh (128×128 → 256 descriptor) |
+| 6B | **K-Means từ điển thị giác** | `KMeans(K, n_init=10)` trên **toàn bộ** descriptor | Gom descriptor giống nhau thành K "từ thị giác" | K ∈ (50, 100, 150, 200) tâm cụm |
+| 7B | **Histogram BoW chuẩn hoá** | Đếm số descriptor thuộc mỗi cụm, chia cho tổng | Biến số lượng descriptor thay đổi thành vector **cố định K chiều**, không phụ thuộc kích thước ảnh | Vector K chiều, tổng = 1 → lưu `DenseSIFT_resize<S>_k<K>.csv` |
+
+### 1.3 🎯 Đầu vào → đầu ra của mô hình
+
+| Thành phần | Nhánh A – điểm ảnh (`TIenXuLyAnh.py`) | Nhánh B – Dense SIFT + BoW (`dense_sift.py`, `app.py`) |
+|---|---|---|
+| **Đầu vào** | Vector **S²** giá trị cường độ 0–1 (ví dụ 32×32 → 1.024 chiều) | Histogram **K** chiều (50–200): tần suất xuất hiện của từng "từ thị giác" |
+| **Mô hình** | SVM RBF (tham số mặc định) | SVM RBF (`C` chỉnh được) và KNN (`k` chỉnh được) |
+| **Đầu ra** | 1 nhãn nhị phân: `yes` (có khối u) / `no` | 1 nhãn nhị phân: `yes` / `no` (SVM có thêm xác suất `probability=True`) |
+
+**Vì sao số chiều thay đổi như vậy:**
+- Ảnh gốc có hàng trăm nghìn điểm ảnh và kích thước khác nhau, trong khi SVM/KNN chỉ nhận **vector cùng độ dài**. Resize về S×S cho ra vector cố định S² chiều, nhưng nhạy với vị trí và độ sáng.
+- Dense SIFT mô tả **hình dạng / hướng biên** quanh mỗi điểm lưới (128 chiều). BoW nén **tập** descriptor đó thành một histogram K chiều. Vì vậy dù ảnh 128×128 có 256 descriptor (32.768 số), đầu vào mô hình chỉ còn K = 100 số, **ít chiều hơn và bất biến với vị trí** của khối u.
+- Đầu ra chỉ có 2 lớp vì bộ dữ liệu chỉ gán nhãn có/không có khối u. Bộ dữ liệu không có vị trí hay loại u, nên mô hình không phân đoạn hay phân loại loại u.
+
+**Cách lấy dữ liệu:** tải bộ dữ liệu từ Kaggle rồi giải nén thành `brain_tumor_dataset/brain_tumor_dataset/{yes,no}/`.
 
 ## 2. Pipeline
 
@@ -121,6 +197,9 @@ Thư mục `results/features/` chứa sẵn các file đặc trưng BoW, nên c�
 5. `STEP`/`SIZE` phải **sửa tay** trong code cho mỗi lần chạy. Rất nhiều **đường dẫn tuyệt đối** `C:\...`. `CLAHE.py` và `resize.py` đọc `mri_grayscale.jpg`, nhưng `Grayscare.py` lại ghi ra `mri_processed.jpg`.
 6. Bước A áp dụng CLAHE **sau** khi đã thu nhỏ ảnh. Ở 8×8 hoặc 16×16, lưới CLAHE 8×8 chỉ còn 1–2 pixel mỗi ô, không còn ý nghĩa.
 7. SVM dùng tham số mặc định ở bước A và B, đặc trưng chưa được chuẩn hoá. App không lưu mô hình đã huấn luyện, nên không dự đoán được ảnh mới. Phần vẽ ma trận nhầm lẫn và ảnh dự đoán trong app đang bị lược bỏ (comment "…").
+8. **Lưới Dense SIFT quá thưa ở ảnh nhỏ**: với bước 8 px, ảnh 16×16 chỉ có **4 keypoint**, nên histogram BoW K = 50 chỉ có tối đa 4 ô khác 0 (kiểm tra trong `DenseSIFT_resize16x16_k50.csv`). Đặc trưng gần như không mang thông tin, giải thích vì sao cấu hình 16×16 chỉ đạt khoảng 63 %.
+9. **Bước A chia 80/20 không `stratify`** trên dữ liệu lệch lớp (155/99), nên tỉ lệ lớp trong 51 ảnh test có thể khác tập train. Kết quả 6 kích thước ảnh lại chỉ dựa trên một lần chia này.
+10. **Viền đen do padding** chiếm diện tích khác nhau tuỳ tỉ lệ khung hình ảnh gốc, nên mô hình điểm ảnh có thể học **hình dạng khung ảnh** thay vì khối u. Chưa có bước cắt vùng não (crop) trước khi resize.
 
 ## 7. Hướng khắc phục & tối ưu
 - Đưa K-Means BoW vào **bên trong từng fold** (`Pipeline` với transformer tự viết). Dùng **nested CV** hoặc tách riêng tập test chỉ dùng một lần ở cuối.
